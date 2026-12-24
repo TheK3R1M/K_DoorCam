@@ -1,0 +1,53 @@
+'use strict';
+/* All texts of the app. Used by the main process (require) and by the windows (script tag). */
+const TEXT = {
+  en: {
+    cameras: 'Cameras', settings: 'Settings', back: 'Back to the cameras (Esc)', prev: 'Previous camera', next: 'Next camera', enlarge: 'enlarge',
+    live: 'LIVE', preview: 'Preview', slow: 'Backup · 1 picture/s', reconnecting: 'Reconnecting…', loading: 'Loading picture…', lastPicture: 'Last picture {0}', noPicture: 'No picture from the camera',
+    st_ok: 'Connected', st_connecting: 'Connecting…', st_retry: 'Reconnecting…', st_auth: 'Sign in again', st_missing: 'Not connected', st_bellOffline: 'Doorbell offline', st_noBell: 'No doorbell chosen',
+    h_setup: 'Connect your Home Assistant once, then everything works by itself.', h_auth: 'Home Assistant no longer accepts this sign-in. Sign in again.', h_retry: 'Home Assistant cannot be reached ({0}). Trying again.',
+    h_offline: 'The doorbell is offline in Home Assistant. A ring will not be shown.', h_noBell: 'Choose your doorbell in the settings to see who rings.', openSettings: 'Open settings',
+    recent: 'Recent rings', noRings: 'Nobody rang since the app was started.', ring: 'Doorbell', testRing: 'Test ring', times: 'Doorbell · {0}×',
+    keep: 'Keep open', resume: 'Start the timer', larger: 'Larger', smaller: 'Smaller', close: 'Close', closesIn: '{0} · closes in {1}', noLimit: '{0} · stays open',
+    open: 'Open {0}', sure: 'Sure? Click again', opening: 'Opening…', opened: 'Sent ✓', failed: 'Failed',
+    connection: 'Home Assistant', searching: 'Looking for Home Assistant in your network…', foundOne: 'Found in your network. Click to use it.', foundNone: 'Not found by itself. Type the address that you use in the browser.',
+    address: 'Address', signIn: 'Sign in with Home Assistant', signInHint: 'Your browser opens the login page of your own Home Assistant. This app never sees your password.', waiting: 'Finish the sign-in in your browser…', cancel: 'Cancel',
+    signOut: 'Sign out', useToken: 'Use a token instead', token: 'Long-lived access token', saveToken: 'Connect', signedIn: 'Signed in. The sign-in is stored encrypted on this computer.',
+    badAddress: 'This is not a valid address. Example: http://192.168.1.10:8123', unreachable: 'No Home Assistant answers at this address.', denied: 'The sign-in was not completed.', noCrypt: 'Windows encryption is not available, nothing was stored.', loginDone: 'Done. You can close this tab and go back to DoorCam.',
+    home: 'Your home', bell: 'Doorbell', none: 'None', bellHint: 'The card appears when this sensor reports a ring.', camsLabel: 'Cameras', camsHint: 'Tick what you want to see. The bell marks up to 3 cameras for the doorbell card.', onCard: 'Show on the doorbell card',
+    doors: 'Door buttons', addDoor: 'Add a door…', doorsHint: 'A button always asks for a second click before it opens.', remove: 'Remove {0}', connectFirst: 'Connect Home Assistant first. Your cameras then appear here.', noCams: 'Home Assistant has no cameras yet.',
+    hd: 'HD picture', hdHint: 'Uses the main stream of Frigate cameras. Turn it off on a slow network.', stream: 'Frigate stream name', auto: 'automatic',
+    card: 'Doorbell card', where: 'Where does the card open?', gone: 'Your chosen screen is not connected. The card now opens on {0}.', main: ' (main screen)', corner: '{0}, {1}', tl: 'top left', tr: 'top right', bl: 'bottom left', br: 'bottom right', screen: 'Screen {0}',
+    hide: 'Hide from screen sharing', hideHint: 'Card and cameras are not visible in streams, recordings and screenshots.', silent: 'Silent mode', silentHint: 'The card opens without a sound.', autostart: 'Start with Windows', autostartHint: 'Waits in the tray without a window.', test: 'Try it', testHint: 'Opens the card as if somebody rang.',
+    history: 'History', allCams: 'All cameras', older: 'Load older', noHistory: 'No recorded movement here.', noFrigate: 'The history needs Frigate with its Home Assistant integration.', clipGone: 'The recording is not available.', today: 'Today', yesterday: 'Yesterday',
+    motion: 'Motion', person: 'Person', car: 'Car', dog: 'Dog', cat: 'Cat', bicycle: 'Bicycle', motorcycle: 'Motorcycle', motionAt: '{0} · {1}', motionCard: 'Card when a person is seen', motionCardHint: 'Opens the camera for 20 seconds, without a sound.',
+    sharp: 'Sharpen blurry pictures', sharpHint: 'Measures every camera and sharpens only when it is soft. It cannot bring back details that the camera did not record.',
+    soundOn: 'Doorbell sound is on', soundOff: 'Silent mode is on', quit: 'Quit', bellTip: 'Doorbell',
+  },
+  tr: {
+    cameras: 'Kameralar', settings: 'Ayarlar', back: 'Kameralara dön (Esc)', prev: 'Önceki kamera', next: 'Sonraki kamera', enlarge: 'büyüt',
+    live: 'CANLI', preview: 'Önizleme', slow: 'Yedek · 1 kare/sn', reconnecting: 'Yeniden bağlanıyor…', loading: 'Görüntü geliyor…', lastPicture: 'Son görüntü {0}', noPicture: 'Kameradan görüntü alınamadı',
+    st_ok: 'Bağlı', st_connecting: 'Bağlanıyor…', st_retry: 'Yeniden bağlanıyor…', st_auth: 'Yeniden giriş yap', st_missing: 'Bağlı değil', st_bellOffline: 'Zil çevrimdışı', st_noBell: 'Zil seçilmedi',
+    h_setup: 'Home Assistant’ını bir kez bağla, gerisi kendiliğinden çalışır.', h_auth: 'Home Assistant bu girişi artık kabul etmiyor. Yeniden giriş yap.', h_retry: 'Home Assistant’a ulaşılamıyor ({0}). Yeniden deneniyor.',
+    h_offline: 'Zil, Home Assistant’ta çevrimdışı. Zil çalarsa haber veremem.', h_noBell: 'Kimin geldiğini görmek için ayarlardan zilini seç.', openSettings: 'Ayarları aç',
+    recent: 'Son ziller', noRings: 'Uygulama açıldığından beri zil çalmadı.', ring: 'Kapı zili', testRing: 'Deneme zili', times: 'Kapı zili · {0}. kez',
+    keep: 'Açık tut', resume: 'Süreyi başlat', larger: 'Büyüt', smaller: 'Küçült', close: 'Kapat', closesIn: '{0} · {1} sonra kapanır', noLimit: '{0} · süre sınırı yok',
+    open: '{0} aç', sure: 'Emin misin? Tekrar tıkla', opening: 'Açılıyor…', opened: 'Gönderildi ✓', failed: 'Olmadı',
+    connection: 'Home Assistant', searching: 'Ağında Home Assistant aranıyor…', foundOne: 'Ağında bulundu. Kullanmak için tıkla.', foundNone: 'Kendiliğinden bulunamadı. Tarayıcıda kullandığın adresi yaz.',
+    address: 'Adres', signIn: 'Home Assistant ile giriş yap', signInHint: 'Tarayıcında kendi Home Assistant’ının giriş sayfası açılır. Bu uygulama şifreni görmez.', waiting: 'Girişi tarayıcında tamamla…', cancel: 'Vazgeç',
+    signOut: 'Çıkış yap', useToken: 'Bunun yerine token kullan', token: 'Uzun ömürlü erişim token’ı', saveToken: 'Bağlan', signedIn: 'Giriş yapıldı. Giriş bilgisi bu bilgisayarda şifreli saklanır.',
+    badAddress: 'Bu adres geçerli değil. Örnek: http://192.168.1.10:8123', unreachable: 'Bu adreste Home Assistant yanıt vermiyor.', denied: 'Giriş tamamlanmadı.', noCrypt: 'Windows şifreleme kullanılamıyor, hiçbir şey saklanmadı.', loginDone: 'Tamam. Bu sekmeyi kapatıp DoorCam’e dönebilirsin.',
+    home: 'Evin', bell: 'Zil', none: 'Yok', bellHint: 'Bu sensör zil bildirince kart açılır.', camsLabel: 'Kameralar', camsHint: 'Görmek istediklerini işaretle. Zil simgesi, zil kartındaki en fazla 3 kamerayı seçer.', onCard: 'Zil kartında göster',
+    doors: 'Kapı düğmeleri', addDoor: 'Kapı ekle…', doorsHint: 'Düğme açmadan önce her zaman ikinci bir tıklama ister.', remove: '{0} kaldır', connectFirst: 'Önce Home Assistant’ı bağla. Kameraların sonra burada görünür.', noCams: 'Home Assistant’ta henüz kamera yok.',
+    hd: 'HD görüntü', hdHint: 'Frigate kameralarının ana yayınını kullanır. Ağ yavaşsa kapat.', stream: 'Frigate yayın adı', auto: 'otomatik',
+    card: 'Zil kartı', where: 'Kart nerede açılsın?', gone: 'Seçtiğin ekran takılı değil. Kart şimdi {0} ekranında açılır.', main: ' (ana ekran)', corner: '{0}, {1} köşe', tl: 'sol üst', tr: 'sağ üst', bl: 'sol alt', br: 'sağ alt', screen: 'Ekran {0}',
+    hide: 'Yayında gizle', hideHint: 'Kart ve kameralar yayında, kayıtta ve ekran görüntüsünde görünmez.', silent: 'Sessiz mod', silentHint: 'Kart açılır, zil sesi çalmaz.', autostart: 'Windows ile başlat', autostartHint: 'Pencere açılmadan tepside bekler.', test: 'Dene', testHint: 'Zil çalmış gibi kartı açar.',
+    history: 'Geçmiş', allCams: 'Tüm kameralar', older: 'Daha eskiyi yükle', noHistory: 'Burada kayıtlı hareket yok.', noFrigate: 'Geçmiş için Frigate ve onun Home Assistant entegrasyonu gerekir.', clipGone: 'Kayıt bulunamadı.', today: 'Bugün', yesterday: 'Dün',
+    motion: 'Hareket', person: 'Kişi', car: 'Araba', dog: 'Köpek', cat: 'Kedi', bicycle: 'Bisiklet', motorcycle: 'Motosiklet', motionAt: '{0} · {1}', motionCard: 'Kişi görülünce kart aç', motionCardHint: 'Kamerayı 20 saniye gösterir, ses çalmaz.',
+    sharp: 'Bulanık görüntüyü netleştir', sharpHint: 'Her kamerayı ölçer, yalnızca bulanıksa keskinleştirir. Kameranın kaydetmediği ayrıntıyı geri getiremez.',
+    soundOn: 'Zil sesi açık', soundOff: 'Sessiz mod açık', quit: 'Çıkış', bellTip: 'Zil',
+  },
+};
+const pickLang = (l) => (/^tr/i.test(l || '') ? 'tr' : 'en');
+const translate = (lang, k, ...a) => (TEXT[lang][k] ?? TEXT.en[k] ?? k).replace(/\{(\d)\}/g, (_, i) => a[i] ?? '');
+if (typeof module !== 'undefined') module.exports = { TEXT, pickLang, translate };

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: http: https:; media-src 'self' blob:; connect-src 'self' http: https: ws: wss:; style-src 'self' 'unsafe-inline'">
+<title>DoorCam – Doorbell</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="card">
+<section id="card">
+  <div id="cams"></div>
+  <div id="track"><i></i></div>
+  <div id="bar">
+    <span class="bell" data-i="bell"></span>
+    <div><h1 id="title"></h1><p id="sub"></p></div>
+    <span class="gap"></span>
+    <div class="acts">
+      <span id="doors"></span>
+      <button class="icon-btn" id="hold" data-i="pin"></button>
+      <button class="icon-btn" id="large"></button>
+      <button class="icon-btn" id="close" data-i="x" data-tl="close"></button>
+    </div>
+  </div>
+</section>
+<script src="../strings.js"></script>
+<script src="common.js"></script>
+<script src="../../node_modules/hls.js/dist/hls.light.min.js"></script>
+<script src="player.js"></script>
+<script src="card.js"></script>
+</body>
+</html>

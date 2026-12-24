@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: http: https:; media-src 'self' blob: http: https:; connect-src 'self' http: https: ws: wss:; style-src 'self' 'unsafe-inline'">
+<title>DoorCam</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <button class="icon-btn back" id="back" data-i="left" data-tl="back" hidden></button>
+  <h1 id="title"></h1>
+  <div class="status" id="ha"><i></i><span id="hatext"></span></div>
+  <span class="demo" id="demo" hidden>Demo</span>
+  <span class="gap"></span>
+  <span id="doors"></span>
+  <button class="icon-btn" id="hist" data-i="clock" data-tl="history"></button>
+  <button class="icon-btn" id="mute"></button>
+  <button class="icon-btn" id="opts" data-i="sliders" data-tl="settings"></button>
+</header>
+<div id="main">
+  <div id="hint" role="status" hidden><span></span><button class="btn" data-t="openSettings"></button></div>
+  <div id="page">
+    <div id="stage">
+      <aside id="side"><h2 data-t="recent"></h2><div id="rings"></div>
+        <div id="none"><span data-i="bell"></span><p data-t="noRings"></p></div></aside>
+      <button class="nav" id="prev" data-i="left" data-tl="prev"></button>
+      <button class="nav" id="next" data-i="right" data-tl="next"></button>
+    </div>
+    <div id="history" hidden>
+      <div class="bar"><select id="hcam" data-tl="cameras"></select></div>
+      <div id="items"></div>
+      <p id="hnone" hidden></p>
+      <button class="btn" id="older" data-t="older" hidden></button>
+      <div id="clip" hidden><video controls autoplay muted playsinline></video><p></p><button class="icon-btn" data-i="x" data-tl="close"></button></div>
+    </div>
+    <div id="settings" hidden>
+      <div class="in">
+        <div class="col">
+        <form class="box" id="conn" autocomplete="off">
+          <h2 data-t="connection"></h2>
+          <div class="status" id="ha2"><i></i><span></span></div>
+          <div id="out">
+            <p class="note" id="findtext"></p>
+            <div id="found"></div>
+            <label class="f" data-f="url"><span data-t="address"></span><input name="url" spellcheck="false" placeholder="http://homeassistant.local:8123"></label>
+            <label class="f" id="tokbox" hidden><span data-t="token"></span><input name="token" type="password" spellcheck="false" autocomplete="new-password"></label>
+            <div class="acts-row"><button class="btn primary" type="submit" id="go"></button><button class="btn" type="button" id="cancel" data-t="cancel"></button></div>
+            <p id="saved" role="status"></p>
+            <p class="note" id="signhint"></p>
+            <button class="link" type="button" id="usetoken" data-t="useToken"></button>
+          </div>
+          <div id="in"><p class="note" id="who"></p><p class="note" data-t="signedIn"></p><button class="btn" type="button" id="signout" data-t="signOut"></button></div>
+        </form>
+        <section class="box">
+          <h2 data-t="card"></h2>
+          <p class="lab" data-t="where"></p>
+          <div id="map" role="radiogroup"></div>
+          <p id="where"></p>
+          <div class="row"><div><b data-t="hide"></b><small data-t="hideHint"></small></div><button class="sw" id="sw-share" role="switch" data-tl="hide"></button></div>
+          <div class="row"><div><b data-t="motionCard"></b><small data-t="motionCardHint"></small></div><button class="sw" id="sw-motion" role="switch" data-tl="motionCard"></button></div>
+          <div class="row"><div><b data-t="silent"></b><small data-t="silentHint"></small></div><button class="sw" id="sw-silent" role="switch" data-tl="silent"></button></div>
+          <div class="row"><div><b data-t="autostart"></b><small data-t="autostartHint"></small></div><button class="sw" id="sw-auto" role="switch" data-tl="autostart"></button></div>
+          <div class="row"><div><b data-t="test"></b><small data-t="testHint"></small></div><button class="btn" id="test" data-i="bell"><span data-t="testRing"></span></button></div>
+        </section>
+        </div>
+        <section class="box" id="home">
+          <h2 data-t="home"></h2>
+          <p class="note" id="empty" data-t="connectFirst"></p>
+          <div id="homein">
+            <label class="f"><span data-t="bell"></span><select id="bell"></select><small data-t="bellHint"></small></label>
+            <p class="lab" data-t="camsLabel"></p><small class="sub" data-t="camsHint"></small>
+            <div id="camlist"></div>
+          <div class="row"><div><b data-t="hd"></b><small data-t="hdHint"></small></div><button class="sw" id="sw-hd" role="switch" data-tl="hd"></button></div>
+          <div class="row"><div><b data-t="sharp"></b><small data-t="sharpHint"></small></div><button class="sw" id="sw-sharp" role="switch" data-tl="sharp"></button></div>
+            <p class="lab doorlab" data-t="doors"></p><small class="sub" data-t="doorsHint"></small>
+            <div id="doorlist"></div>
+            <select id="adddoor" data-tl="doors"></select>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="../strings.js"></script>
+<script src="common.js"></script>
+<script src="../../node_modules/hls.js/dist/hls.light.min.js"></script>
+<script src="player.js"></script>
+<script src="grid.js"></script>
+</body>
+</html>
