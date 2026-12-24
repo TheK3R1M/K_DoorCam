@@ -14,6 +14,7 @@ const ICONS = {
   right: '<path d="m9 18 6-6-6-6"/>',
   door: '<path d="M13 4h3a2 2 0 0 1 2 2v14M2 20h3M13 20h9M10 12v.01M13 4.6v16a1 1 0 0 1-1.2 1L5 20V5.6a2 2 0 0 1 1.5-2l4-1A2 2 0 0 1 13 4.6Z"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  focus: '<circle cx="12" cy="12" r="3"/><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>',
   play: '<path d="M7 4.5v15l12-7.5Z"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   off: '<path d="m2 2 20 20M10.7 6H15a2 2 0 0 1 2 2v2.3l5-3.3v10l-2.4-1.6M17 17a2 2 0 0 1-2 1H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h1"/>',
@@ -54,9 +55,10 @@ function doorButtons(box, doors, ready) {
   box.replaceChildren(...doors.map((d) => {
     const b = document.createElement('button');
     let timer, busy = false;
+    const name = d.label || t('open', d.name);
     const show = (cls, text, ic) => { b.className = 'btn door ' + cls; swap(b, icon(ic) + '<span></span>'); b.lastChild.textContent = text; };
-    const rest = () => { busy = false; delete b.dataset.armed; show('', t('open', d.name), 'door'); };
-    b.type = 'button'; b.disabled = !ready; b.dataset.door = d.id; b.title = t('open', d.name);
+    const rest = () => { busy = false; delete b.dataset.armed; show('', name, 'door'); };
+    b.type = 'button'; b.disabled = !ready; b.dataset.door = d.id; b.title = name;
     b.onclick = async (e) => {
       if (busy || e.detail > 1 && !b.dataset.armed) return;
       clearTimeout(timer);

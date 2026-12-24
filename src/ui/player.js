@@ -51,6 +51,9 @@ class Retimer {
   }
 }
 
+/** What needs a new connection when it changes. Name, order and sharpening do not. */
+const connKey = (c) => JSON.stringify([c.id, c.frigate, c.stream, c.src, c.hd]);
+
 class Cam {
   constructor(el, cam) {
     this.el = el; this.base = ''; this.on = false; this.gen = 0; this.tries = 0;
@@ -73,6 +76,11 @@ class Cam {
     if (cam.stream) r.push({ kind: 'hls' });
     this.routes = r; this.r = 0; this.misses = 0;
   }
+  /** Same connection, other settings. */
+  adopt(cam) {
+    if (cam.sharp !== this.cam.sharp) { this.softAt = 0; this.el.dataset.sharp = 0; }
+    this.cam = cam; this.el.querySelector('.name').textContent = cam.name;
+  }
   shape(w, h) {
     if (!w || !h) return;
     const pal = w / h > 1.1 && w / h < 1.42;
@@ -90,16 +98,22 @@ class Cam {
       s.textContent = this.liveAt ? t('lastPicture', new Date(this.liveAt).toLocaleTimeString(LANG)) : t('noPicture');
       this.msg.append(s);
     }
+    this.onset?.();
   }
   start(base) {
     if (this.on && base === this.base) return;
     this.stop();
     if (!base) return;
     this.base = base; this.on = true; this.tries = 0; this.liveAt = 0;
-    this.still(() => { if (this.el.dataset.state === 'wait') this.set('still', 'still'); });
+    // coming back within two minutes: the last sharp picture stays until live runs, not a small preview
+    if (this.frame && Date.now() - this.frameAt < (window.KEEP_MS ?? 120000)) { this.img.src = this.frame; this.img.dataset.hd = ''; this.set('still', 'still'); }
+    else this.still(() => { if (this.el.dataset.state === 'wait') this.set('still', 'still'); });
     this.connect();
   }
-  stop() { this.on = false; this.close(); clearTimeout(this.retryT); clearTimeout(this.stillT); this.set('wait', ''); this.img.removeAttribute('src'); }
+  stop() {
+    if (this.on && this.el.dataset.state === 'live') { this.frame = frameOf(this.video); this.frameAt = Date.now(); }
+    this.on = false; this.close(); clearTimeout(this.retryT); clearTimeout(this.stillT); this.set('wait', ''); this.img.removeAttribute('src');
+  }
   restart() { if (this.on) { this.on = false; this.start(this.base); } }
 
   /** Loads one fresh still; `ok` runs after it is decoded and only if this camera still runs. */
@@ -112,12 +126,20 @@ class Cam {
     im.onload = () => {
       clearTimeout(tm);
       if (!this.on || g !== this.base || id !== this.cam.id) return;
-      this.img.src = im.src;
+      this.img.src = im.src; delete this.img.dataset.hd;
       if (!this.video.videoWidth) this.shape(im.naturalWidth, im.naturalHeight);
       ok?.();
     };
     im.onerror = () => { clearTimeout(tm); bad?.(); };
     im.src = this.base + path;
+  }
+
+  /** A picture at the limit must not change its look every 3 s: only three equal measurements change it, the first one counts at once. */
+  level(k) {
+    const now = this.el.dataset.sharp;
+    this.same = k === this.lastK ? (this.same || 1) + 1 : 1; this.lastK = k;
+    if (String(k) !== now && (!this.cam.sharp || !this.measured || this.same >= 3)) this.el.dataset.sharp = k;
+    this.measured = this.cam.sharp;
   }
 
   close() {
@@ -156,7 +178,7 @@ class Cam {
         frames = n; at = now; this.liveAt = Date.now(); this.tries = this.misses = 0; this.wasLive = true;
         clearTimeout(this.firstT); clearTimeout(this.stillT);
         this.set('live', 'video');
-        if (now - (this.softAt || 0) > 3000) { this.softAt = now; let k = 0; if (window.SHARP && v.videoWidth >= 160 && v.videoHeight >= 120) try { k = softness(v); } catch { /* no picture yet */ } this.el.dataset.sharp = k; }
+        if (now - (this.softAt || 0) > 3000) { this.softAt = now; let k = 0; if (this.cam.sharp && v.videoWidth >= 160 && v.videoHeight >= 120) try { k = softness(v); } catch { /* no picture yet */ } this.level(k); }
       } else if (this.wasLive && now - at > T.hard) fail();
       else if (this.wasLive && now - at > T.soft) this.set('wait', 'video');
     }, 250);
@@ -232,7 +254,7 @@ class Cam {
   /** Live is gone: keep the last picture dark, try stills once per second, and try live again with a growing pause. */
   lost() {
     const v = this.video;
-    if (v.videoWidth && this.liveAt) this.img.src = frameOf(v) || this.img.src;
+    if (v.videoWidth && this.liveAt) { const f = frameOf(v); if (f) { this.img.src = f; this.img.dataset.hd = ''; } }
     this.close();
     const has = !!this.img.getAttribute('src');
     if (this.el.dataset.state !== 'slow') this.set('lost', has ? 'still' : '');
@@ -261,6 +283,6 @@ function codecLoader() {
 function frameOf(v) {
   try {
     const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
-    c.getContext('2d').drawImage(v, 0, 0); return c.toDataURL('image/jpeg', .9);
+    c.getContext('2d').drawImage(v, 0, 0); return c.toDataURL('image/jpeg', .95);
   } catch { return ''; }
 }

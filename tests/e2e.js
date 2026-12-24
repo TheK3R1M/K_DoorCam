@@ -79,6 +79,38 @@ const shot = async (app, w, name) => { if (SHOTS) { fs.mkdirSync(out, { recursiv
     await app.k('K.ACTIONS.motionCard(true)'); see('on', 'off'); await until('card', () => app.k('K.card().isVisible()'), 2000); await until('title', async () => /Person · Garden/.test(await text('card', '#title')), 1500);
     assert.equal(await app.page('card', `document.querySelectorAll('.cam').length`), 1); house.ha.ring(); await until('ring wins', async () => /Doorbell/.test(await text('card', '#title')), 2000); see('off', 'on'); await app.k('(K.ACTIONS.motionCard(false),K.clock.close())');
   });
+  await step('enlarging is sharp at once and needs no new connection', async () => {
+    await sleep(1200); const n = house.cams.srcs.length; await app.click('grid', '#stage .cam[data-cam="camera.garden"]');   // the ring card of the step before is closed now
+    const r = await app.page('grid', `(async()=>{const o=[];for(let i=0;i<20;i++){const b=document.querySelector('#big');o.push([b.dataset.state,b.dataset.pic,b.querySelector('canvas').width].join());await new Promise(r=>setTimeout(r,50))}return [...new Set(o)]})()`);
+    assert.equal(r.length, 1); assert.match(r[0], /^live,video,\d{3}/); assert.deepEqual(house.cams.srcs.slice(n), []); await shot(app, 'grid', '6-enlarged');
+    const px = `(()=>{const c=document.querySelector('#big canvas');return c.getContext('2d').getImageData(0,0,c.width,40).data.reduce((a,b)=>(a*31+b)|0,0)})()`; const p = await app.page('grid', px); await sleep(400); assert.notEqual(await app.page('grid', px), p, 'the big picture moves'); return r[0];
+  });
+  await step('sharpening is a choice for each camera', async () => {
+    const lv = (id) => app.page('grid', `document.querySelector('#stage .cam:not(#big)[data-cam="camera.${id}"]').dataset.sharp`), n = house.cams.srcs.length;
+    await app.click('grid', '.sharpen'); await until('off', () => app.k(`K.home().noSharp.join()==='camera.garden'`), 2000); await until('level 0', async () => (await lv('garden')) === '0', 2000);
+    assert.match(await text('grid', '.sharpen'), /off/); assert.equal(await app.page('grid', `document.querySelector('#big').hidden`), false); assert.equal(house.cams.srcs.length, n); await app.key('grid', 'Escape');
+  });
+  await step('back from the settings: the last sharp picture, not a small preview', async () => {
+    await app.click('grid', '#opts'); await sleep(300); await app.click('grid', '#back');
+    assert.equal(await app.page('grid', `[...document.querySelectorAll('#stage .cam:not(#big)')].every(e=>e.dataset.state==='live'||e.querySelector('img').hasAttribute('data-hd'))`), true); await live();
+  });
+  await step('drag a camera to another place; the order stays, nobody reconnects', async () => {
+    const order = () => app.k('K.home().cameras'), a = await order(), n = house.cams.srcs.length, q = (i) => `#stage .cam[data-cam="${a[i]}"]`;
+    await app.drag('grid', q(4), q(0)); const b = await order(); assert.deepEqual(b, [a[4], a[0], a[1], a[2], a[3]]); assert.equal(await app.page('grid', `document.querySelector('#big').hidden`), true, 'dragging does not enlarge');
+    await app.page('grid', `document.querySelector('${q(4)}').focus()`); await app.k(`(()=>{for(const type of ['keyDown','keyUp'])K.grid().webContents.sendInputEvent({type,keyCode:'Right',modifiers:['shift']})})()`);
+    await until('key', async () => (await order())[1] === a[4], 2000); assert.equal(house.cams.srcs.length, n); assert.equal(await app.page('grid', LIVE), 5);
+    assert.equal(await app.page('grid', `document.querySelector('#camlist input').dataset.cam`), (await order())[0], 'same order in the settings');
+  });
+  await step('own text on a door button, own time for the card', async () => {
+    const put = (s, v) => app.page('grid', `(()=>{const e=document.querySelector('${s}');e.value='${v}';e.dispatchEvent(new Event('change'))})()`), at = () => app.page('grid', `document.querySelector('#cardSecs').value`);
+    await put('.doorname', 'Let them in'); await until('text', async () => /^Let them in$/.test(await text('grid', '#doors .door')), 2000);
+    if (SHOTS) { await app.click('grid', '#opts'); await app.page('grid', `document.querySelector('#settings').scrollTop=9999`); await shot(app, 'grid', '_settings-end'); await app.click('grid', '#back'); }
+    await put('#cardSecs', '45'); await until('45', async () => (await at()) === '45', 2000); house.ha.ring(); await until('card', () => app.k('K.clock.open'), 2000); const left = await app.k('K.clock.left()'); assert.ok(left > 43000 && left <= 45000, String(left)); await app.k('K.clock.close()');
+    await put('#cardSecs', '1'); await until('5', async () => (await at()) === '5', 2000); await put('#cardSecs', ''); await until('kept', async () => (await at()) === '5', 2000); await put('.doorname', ''); await until('back', async () => /^Open Front door$/.test(await text('grid', '#doors .door')), 2000);
+  });
+  await step('updates: the switch stays, a copy that is not installed asks nobody', async () => {
+    await app.k('K.ACTIONS.autoUpdate(false)'); assert.equal(await app.k('K.settings.data.autoUpdate'), false); await until('switch', () => app.page('grid', `document.querySelector('#sw-update').getAttribute('aria-checked')==='false' && document.querySelector('#upgo').disabled`), 2000); await app.k('K.ACTIONS.autoUpdate(true)');
+  });
   await step('history: moving pictures, older days, one camera, clip', async () => {
     await app.click('grid', '#hist'); const count = () => app.page('grid', `document.querySelectorAll('.item').length`); await until('24', async () => (await count()) === 24, 5000);
     await until('gif', () => app.page('grid', `document.querySelectorAll('.item img[data-kind=gif]').length>=6`), 15000); await shot(app, 'grid', '5-history');

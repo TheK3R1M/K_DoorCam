@@ -23,13 +23,14 @@ DoorCam then finds your cameras and your doorbell by itself. Open **Settings** t
 
 | | |
 |---|---|
-| Doorbell card | Opens for 2 minutes in the corner and on the screen you choose, with up to 3 cameras. Pin it to keep it open. |
-| Door buttons | Open a lock, switch, cover, button or script. You add each door yourself, and every opening needs a second click. |
-| Cameras | All cameras live in one window. Click to enlarge, arrow keys for the next one. |
+| Doorbell card | Opens in the corner and on the screen you choose, with up to 3 cameras. You set how many seconds it stays; pin it to keep it open. |
+| Door buttons | Open a lock, switch, cover, button or script. You add and name each door yourself, and every opening needs a second click. |
+| Cameras | All cameras live in one window. Click to enlarge, arrow keys for the next one. Drag a picture to change the order (or Shift + arrow key). |
 | Movement | The camera says "Person", "Car" or "Motion". If you want, a card opens when a person is seen. |
 | History | What Frigate recorded, as small moving pictures. Click to play the video, go back as far as your recordings go. |
 | Screen sharing | Card and cameras are hidden from streams, recordings and screenshots. You can turn this off. |
-| Smooth HD | Uses the HD stream and hides short pauses of the recorder. Soft pictures can be sharpened. |
+| Updates | Loads new versions in the background and installs them when you close the app. It never restarts by itself, and you can turn it off. |
+| Smooth HD | Uses the HD stream and hides short pauses of the recorder. Soft pictures are sharpened; you can turn this off for each camera. |
 
 ## What you need
 
@@ -42,7 +43,7 @@ DoorCam then finds your cameras and your doorbell by itself. Open **Settings** t
 
 ## Privacy and safety
 
-- DoorCam talks only to your Home Assistant. No cloud, no account, no statistics.
+- DoorCam talks to your Home Assistant, and to GitHub for new versions. No cloud, no account, no statistics. You can turn automatic updates off; then it asks GitHub only when you click.
 - It never sees your password. The sign-in is stored on your computer, encrypted by Windows.
 - It opens nothing by itself and offers no network service that could open a door. Anybody who uses your unlocked computer can press the door buttons, so add only doors where this is fine.
 - The doorbell **sound** can still be heard in a stream. Use silent mode when you share computer sound.
@@ -78,4 +79,4 @@ Kameralar ve zil kendiliğinden bulunur. Kapı düğmelerini **Ayarlar → Kapı
 
 ## License
 
-[MIT](LICENSE). Uses [Electron](https://www.electronjs.org) (MIT) and [hls.js](https://github.com/video-dev/hls.js) (Apache-2.0). Icons are drawn after [Lucide](https://lucide.dev) (ISC). Not affiliated with Home Assistant or Frigate.
+[MIT](LICENSE). Uses [Electron](https://www.electronjs.org) (MIT) and [hls.js](https://github.com/video-dev/hls.js) (Apache-2.0), and [electron-updater](https://github.com/electron-userland/electron-builder) (MIT). Icons are drawn after [Lucide](https://lucide.dev) (ISC). Not affiliated with Home Assistant or Frigate.

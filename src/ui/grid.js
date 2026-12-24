@@ -37,16 +37,57 @@ function layout(W, H, n, big, q) {
   return { R, bigR: [x0, y0, bw, bh], side: 0 };
 }
 
-let big = null, cols = 0;                                               // the enlarged picture mirrors the selected strip camera
+/** The enlarged picture. It draws the frames of the small camera, so it is sharp and live at once and needs no second connection. */
+class Mirror {
+  constructor(el) {
+    this.el = el; this.from = null; this.turn = 0; this.seen = 0;
+    el.id = 'big'; el.className = 'cam big'; el.hidden = true;
+    el.innerHTML = '<span class="pic"><img alt=""><canvas></canvas></span><span class="tag"></span><span class="msg"><span class="spin"></span><span class="t"></span></span><span class="name"></span><button type="button" class="btn sharpen"></button>';
+    this.img = el.querySelector('img'); this.cv = el.querySelector('canvas'); this.btn = el.querySelector('.sharpen');
+    this.btn.onclick = () => kamera.act('home', { sharp: { id: this.cam.id, on: !this.cam.sharp } });
+    this.btn.ondblclick = (e) => e.stopPropagation();
+    setInterval(() => { if (this.from) { this.sync(); if (performance.now() - this.seen > 1000) this.follow(); } }, 250);
+  }
+  get cam() { return this.from ? this.from.cam : { id: '' }; }
+  show(cam) {
+    if (this.from) this.from.onset = null;
+    this.from = cam; this.turn++;
+    if (!cam) return;
+    cam.onset = () => this.sync();
+    this.draw(); this.sync(); this.follow();
+  }
+  draw() {
+    const v = this.from.video, c = this.cv;
+    if (!v.videoWidth || v.readyState < 2) return;
+    if (c.width !== v.videoWidth || c.height !== v.videoHeight) { c.width = v.videoWidth; c.height = v.videoHeight; }
+    c.getContext('2d').drawImage(v, 0, 0);
+  }
+  follow() {
+    const turn = ++this.turn, f = () => { if (turn !== this.turn || !this.from) return; this.seen = performance.now(); this.draw(); this.from.video.requestVideoFrameCallback(f); };
+    this.from.video.requestVideoFrameCallback(f);
+  }
+  sync() {
+    const a = this.from.el, b = this.el, src = this.from.img.getAttribute('src') || '';
+    for (const k of ['state', 'pic', 'sharp', 'cam']) if (b.dataset[k] !== a.dataset[k]) b.dataset[k] = a.dataset[k] ?? '';
+    b.toggleAttribute('data-pal', a.hasAttribute('data-pal'));
+    if ((this.img.getAttribute('src') || '') !== src) src ? this.img.src = src : this.img.removeAttribute('src');
+    this.img.toggleAttribute('data-hd', this.from.img.hasAttribute('data-hd'));
+    for (const q of ['.tag', '.msg .t']) if (b.querySelector(q).innerHTML !== a.querySelector(q).innerHTML) b.querySelector(q).innerHTML = a.querySelector(q).innerHTML;
+    b.querySelector('.name').textContent = this.cam.name;
+    swap(this.btn, icon('focus') + '<span></span>'); this.btn.lastChild.textContent = t(this.cam.sharp ? 'sharpOn' : 'sharpOff'); this.btn.setAttribute('aria-pressed', String(this.cam.sharp));
+  }
+}
+
+let big = null, cols = 0, slots = [], drag = null;
 function place() {
   const st = $('#stage'), W = st.clientWidth, H = st.clientHeight;
-  if (!cams.length) { $('#side').hidden = $('#prev').hidden = $('#next').hidden = true; return; }
+  if (!cams.length) { if (big) big.el.hidden = true; $('#side').hidden = $('#prev').hidden = $('#next').hidden = true; return; }
   if (!W) return;
   const known = cams.map((c) => c.ratio).filter(Boolean), q = known.length ? (known.filter((x) => x < 1.42).length * 2 > known.length ? 4 / 3 : 16 / 9) : 16 / 9;
-  const L = layout(W, H, cams.length, sel, q); cols = L.cols || 0;
+  const L = layout(W, H, cams.length, sel, q); cols = L.cols || 0; slots = L.R;
   const put = (el, r) => { el.style.left = r[0] + 'px'; el.style.top = r[1] + 'px'; el.style.width = r[2] + 'px'; el.style.height = r[3] + 'px'; };
   cams.forEach((c, i) => {
-    put(c.el, L.R[i]);
+    if (!(drag && drag.on && drag.cam === c)) put(c.el, L.R[i]);
     c.el.classList.toggle('small', sel >= 0); c.el.classList.toggle('sel', i === sel);
     c.el.setAttribute('aria-label', c.cam.name + (sel < 0 ? ', ' + t('enlarge') : ''));
   });
@@ -64,15 +105,8 @@ function place() {
 
 function select(i, from) {
   sel = i;
-  if (i >= 0) {
-    focusI = i;
-    const c = cams[i].cam;
-    big.stop(); big.use(c);
-    // same picture at once: the running small camera lends its last frame until the big one is live
-    const v = cams[i].video;
-    big.start(S.base);
-    if (v.videoWidth) { big.img.src = frameOf(v); big.shape(v.videoWidth, v.videoHeight); big.set('still', 'still'); }
-  } else big.stop();
+  if (i >= 0) focusI = i;
+  big.show(i >= 0 ? cams[i] : null);
   place(); head();
   if (from && i >= 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {   // only for the mouse, never for keys
     const r = big.el.getBoundingClientRect();
@@ -81,33 +115,76 @@ function select(i, from) {
   }
 }
 
+// ---- order: drag a picture to another place, or Shift + arrow key
+function move(cam, to) {
+  const at = cams.indexOf(cam), s = sel >= 0 ? cams[sel] : null;
+  if (to < 0 || to >= cams.length || to === at) return false;
+  cams.splice(at, 1); cams.splice(to, 0, cam);
+  if (s) sel = cams.indexOf(s);
+  focusI = to; place(); return true;
+}
+const saveOrder = () => kamera.act('home', { cameras: cams.map((c) => c.cam.id) });
+let calm = 0;
+function glide() { const st = $('#stage'); st.classList.add('sorting'); clearTimeout(calm); calm = setTimeout(() => { if (!drag?.on) st.classList.remove('sorting'); }, 240); }
+function dragOver(e) {
+  const d = drag; if (!d || e.pointerId !== d.id) return;
+  if (!d.on) {
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return;
+    d.on = true; d.cam.el.setPointerCapture(d.id); d.cam.el.classList.add('drag'); $('#stage').classList.add('sorting');
+  }
+  const r = $('#stage').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  d.cam.el.style.left = x - d.dx + 'px'; d.cam.el.style.top = y - d.dy + 'px';
+  const j = slots.findIndex((s) => x >= s[0] && x < s[0] + s[2] && y >= s[1] && y < s[1] + s[3]);
+  if (j >= 0) move(d.cam, j);
+}
+function dragEnd(keep) {
+  const d = drag; drag = null;
+  if (!d || !d.on) return;
+  d.cam.el.classList.remove('drag'); d.cam.skip = true; setTimeout(() => { d.cam.skip = false; }, 0);   // the click that follows is no click
+  if (!keep) { const s = sel >= 0 ? cams[sel] : null; cams = d.before; if (s) sel = cams.indexOf(s); }
+  glide(); place();
+  if (keep && cams.some((c, i) => c !== d.before[i])) saveOrder();
+}
+addEventListener('pointermove', dragOver);
+addEventListener('pointerup', (e) => { if (drag && e.pointerId === drag.id) dragEnd(true); });
+addEventListener('pointercancel', () => dragEnd(false));
+addEventListener('blur', () => dragEnd(false));
+addEventListener('dragstart', (e) => e.preventDefault());
+
 let camKey = '', sized = false;
-function build(list) {
-  for (const c of cams) c.stop();
-  big?.stop(); sel = -1;
-  document.querySelectorAll('#stage .cam').forEach((e) => e.remove());
-  cams = list.map((c, i) => {
-    const b = document.createElement('button');
-    b.addEventListener('click', () => select(sel === i ? -1 : i, sel < 0 ? b.getBoundingClientRect() : null));
-    b.addEventListener('focus', () => { focusI = i; });
-    $('#stage').append(b);
-    const cam = new Cam(b, c);
-    cam.onshape = () => place();
-    b.insertAdjacentHTML('beforeend', `<span class="grow">${icon('grow')}</span>`);
-    return cam;
+function tile(c) {
+  const b = document.createElement('button');
+  $('#stage').append(b);
+  const cam = new Cam(b, c);
+  b.addEventListener('click', () => { if (cam.skip) return; const i = cams.indexOf(cam); select(sel === i ? -1 : i, sel < 0 ? b.getBoundingClientRect() : null); });
+  b.addEventListener('focus', () => { focusI = cams.indexOf(cam); });
+  b.addEventListener('pointerdown', (e) => {
+    if (e.button || cams.length < 2) return;
+    const r = b.getBoundingClientRect();
+    drag = { cam, id: e.pointerId, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, on: false, before: cams.slice() };
   });
-  if (!list.length) { big = null; place(); return; }
-  const d = document.createElement('div');
-  $('#stage').append(d);
-  big = new Cam(d, list[0]); d.classList.add('big'); d.hidden = true; d.id = 'big';
-  d.addEventListener('dblclick', () => select(-1));
+  cam.onshape = () => place();
+  b.insertAdjacentHTML('beforeend', `<span class="grow">${icon('grow')}</span>`);
+  return cam;
+}
+function build(list) {                                        // a camera that only moved or got another name keeps its connection
+  dragEnd(false);
+  const old = new Map(cams.map((c) => [c.cam.id, c])), was = sel >= 0 ? cams[sel].cam.id : '';
+  cams = list.map((c) => {
+    const o = old.get(c.id);
+    if (!o || connKey(o.cam) !== connKey(c)) return tile(c);
+    old.delete(c.id); o.adopt(c); return o;
+  });
+  for (const o of old.values()) { o.stop(); o.el.remove(); }
+  if (!big) { const d = document.createElement('div'); $('#stage').append(d); big = new Mirror(d); d.addEventListener('dblclick', () => select(-1)); }
+  sel = cams.findIndex((c) => c.cam.id === was); big.show(sel >= 0 ? cams[sel] : null);
+  if (!list.length) { place(); return; }
   if (!sized) { sized = true; new ResizeObserver(place).observe($('#stage')); }
 }
 
 function run() {
   const on = visible && page === 'grid';
   for (const c of cams) on ? c.start(S.base) : c.stop();
-  if (sel >= 0) on ? big.start(S.base) : big.stop();
 }
 
 function head() {
@@ -128,6 +205,8 @@ function show(p) {
 // ---- settings
 const opt = (v, text) => { const o = document.createElement('option'); o.value = v; o.textContent = text; return o; };
 const once = (el, key, f) => { const k = JSON.stringify([key, LANG]); if (el.dataset.key !== k) { el.dataset.key = k; f(el); } };
+/** Names only; the technical id appears when two things have the same name. */
+const named = (list) => list.map((x) => { const o = opt(x.id, list.filter((y) => y.name === x.name).length > 1 ? `${x.name}  ·  ${x.id}` : x.name); o.title = x.id; return o; });
 let useToken = false;
 function connView(s) {
   const o = s.settings, f = $('#conn');
@@ -149,18 +228,21 @@ function homeView(s) {
   const h = s.home, on = s.cat.cameras.length + s.cat.bells.length + s.cat.doors.length > 0;
   $('#empty').hidden = on; $('#homein').hidden = !on;
   if (!on) return;
-  once($('#bell'), [s.cat.bells, h.bell], (el) => { el.replaceChildren(opt('', t('none')), ...s.cat.bells.map((b) => opt(b.id, `${b.name}  ·  ${b.id}`))); el.value = h.bell; });
+  once($('#bell'), [s.cat.bells, h.bell], (el) => { el.replaceChildren(opt('', t('none')), ...named(s.cat.bells)); el.value = h.bell; });
   once($('#camlist'), [s.cat.cameras, h, s.settings.hd], (el) => {
     if (!s.cat.cameras.length) { el.textContent = t('noCams'); return; }
-    el.replaceChildren(...s.cat.cameras.map((c) => {
+    const at = (c) => { const i = h.cameras.indexOf(c.id); return i < 0 ? 99 : i; };   // same order as in the camera window
+    el.replaceChildren(...s.cat.cameras.slice().sort((a, b) => at(a) - at(b)).map((c) => {
       const d = document.createElement('div'), use = h.cameras.includes(c.id), card = h.cardCams.includes(c.id);
       d.className = 'camrow';
-      d.innerHTML = `<label><input type="checkbox"><span></span></label><input class="src" spellcheck="false"><button type="button" class="icon-btn${card ? ' on' : ''}">${icon('bell')}</button>`;
-      const [lab, src, bell] = d.children, box = lab.firstChild;
+      d.innerHTML = `<label><input type="checkbox"><span></span></label><input class="src" spellcheck="false"><button type="button" class="icon-btn sharp">${icon('focus')}</button><button type="button" class="icon-btn${card ? ' on' : ''}">${icon('bell')}</button>`;
+      const [lab, src, sharp, bell] = d.children, crisp = !(h.noSharp || []).includes(c.id), box = lab.firstChild;
       lab.lastChild.textContent = c.name; lab.title = c.id; box.checked = use; box.dataset.cam = c.id;
-      box.onchange = () => kamera.act('home', { cameras: s.cat.cameras.map((x) => x.id).filter((id) => (id === c.id ? box.checked : h.cameras.includes(id))) });
+      box.onchange = () => kamera.act('home', { cameras: box.checked ? [...h.cameras, c.id] : h.cameras.filter((id) => id !== c.id) });
       src.hidden = !c.frigate || !use; src.placeholder = t('auto'); src.title = t('stream'); src.setAttribute('aria-label', t('stream')); src.value = h.streams?.[c.id] || '';
       src.onchange = () => kamera.act('home', { stream: { id: c.id, name: src.value } });
+      sharp.title = t('sharp'); sharp.setAttribute('aria-label', `${t('sharp')}: ${c.name}`); sharp.setAttribute('aria-pressed', String(crisp)); sharp.classList.toggle('on', crisp && use); sharp.disabled = !use;
+      sharp.onclick = () => kamera.act('home', { sharp: { id: c.id, on: !crisp } });
       bell.title = t('onCard'); bell.setAttribute('aria-label', `${t('onCard')}: ${c.name}`); bell.setAttribute('aria-pressed', String(card));
       bell.disabled = !use || (!card && h.cardCams.length >= 3);
       bell.onclick = () => kamera.act('home', { cardCams: card ? h.cardCams.filter((x) => x !== c.id) : [...h.cardCams, c.id] });
@@ -168,17 +250,29 @@ function homeView(s) {
     }));
   });
   once($('#doorlist'), s.doors, (el) => el.replaceChildren(...s.doors.map((x) => {
-    const d = document.createElement('div'); d.className = 'camrow'; d.innerHTML = `<span></span><button type="button" class="icon-btn">${icon('x')}</button>`;
-    d.firstChild.textContent = x.name; d.title = x.id; d.lastChild.title = t('remove', x.name); d.lastChild.setAttribute('aria-label', d.lastChild.title);
+    const d = document.createElement('div'); d.className = 'camrow'; d.innerHTML = `<input class="doorname" maxlength="30" spellcheck="false"><button type="button" class="icon-btn">${icon('x')}</button>`;
+    const nm = d.firstChild; nm.value = x.label; nm.placeholder = t('open', x.name); nm.title = `${t('doorName')} · ${x.id}`; nm.setAttribute('aria-label', `${t('doorName')}: ${x.name}`);
+    nm.onchange = () => kamera.act('home', { doorName: { id: x.id, text: nm.value } }); nm.onkeydown = (e) => { if (e.key === 'Enter') nm.blur(); }; d.lastChild.title = t('remove', x.name); d.lastChild.setAttribute('aria-label', d.lastChild.title);
     d.lastChild.onclick = () => kamera.act('home', { doors: h.doors.filter((y) => y !== x.id) }); return d;
   })));
-  once($('#adddoor'), [s.cat.doors, h.doors], (el) => { el.replaceChildren(opt('', t('addDoor')), ...s.cat.doors.filter((x) => !h.doors.includes(x.id)).map((x) => opt(x.id, `${x.name}  ·  ${x.id}`))); el.disabled = h.doors.length >= 4; });
+  once($('#adddoor'), [s.cat.doors, h.doors], (el) => {
+    const rest = s.cat.doors.filter((x) => !h.doors.includes(x.id)), all = named(rest), group = (text, f) => { const o = document.createElement('optgroup'); o.label = text; o.append(...all.filter((_, i) => f(rest[i]))); return o; };
+    el.replaceChildren(opt('', t('addDoor')), ...[group(t('likely'), (x) => x.score > 0), group(t('others'), (x) => !x.score)].filter((o) => o.children.length)); el.disabled = h.doors.length >= 4;
+  });
   $('#sw-hd').setAttribute('aria-checked', String(s.settings.hd));
+}
+function updateView(u) {
+  const st = u.status, b = $('#upgo');
+  $('#sw-update').setAttribute('aria-checked', String(u.auto));
+  $('#ver').textContent = t('version', u.version); $('#upstate').textContent = t('u_' + st, st === 'loading' ? u.percent : u.next);
+  b.textContent = t(st === 'available' ? 'getUpdate' : st === 'ready' ? 'installUpdate' : 'checkNow');
+  b.disabled = ['off', 'checking', 'loading'].includes(st); b.classList.toggle('primary', st === 'available' || st === 'ready');
+  $('#opts').classList.toggle('news', st === 'available' || st === 'ready');
 }
 let scrKey = '';
 function settingsView(s) {
   const o = s.settings;
-  connView(s); homeView(s);
+  connView(s); homeView(s); updateView(s.update);
   const list = o.displays, cur = o.displayId || list.find((d) => d.primary)?.id;
   const key = JSON.stringify([list, cur, o.corner, o.displayGone]);
   if (key !== scrKey) {                                       // the real arrangement of the monitors; every corner is a button
@@ -204,6 +298,7 @@ function settingsView(s) {
     const d = list.find((x) => x.id === cur);
     $('#where').textContent = o.displayGone ? t('gone', d.name) : t('corner', d.name + (d.primary ? t('main') : ''), t(o.corner));
   }
+  for (const k of ['cardSecs', 'motionSecs']) if (document.activeElement !== $('#' + k)) $('#' + k).value = o[k];
   $('#sw-silent').setAttribute('aria-checked', String(s.silent));
   $('#sw-share').setAttribute('aria-checked', String(o.hideShare));
   $('#sw-auto').setAttribute('aria-checked', String(o.autostart));
@@ -229,12 +324,12 @@ function ringsView(list) {
 function render(s) {
   const first = !S, base = S && S.base, key = JSON.stringify(s.cams);
   S = s;
-  localize(s.lang); window.SHARP = s.settings.sharp;
+  localize(s.lang);
   if (key !== camKey) { camKey = key; build(s.cams); if (!first) { run(); head(); place(); } } else if (base !== s.base) run();
   if (first) show(s.settings.signedIn || s.cams.length ? page : 'settings');
   doorButtons($('#doors'), s.doors, s.ready);
   for (const c of big ? [...cams, big] : cams) { const m = s.moving[c.cam.id]; c.el.dataset.move = m ? t(m) : ''; c.el.classList.toggle('moving', !!m && m !== 'motion'); }
-  $('#sw-sharp').setAttribute('aria-checked', String(s.settings.sharp)); $('#sw-motion').setAttribute('aria-checked', String(s.settings.motionCard));
+  $('#sw-motion').setAttribute('aria-checked', String(s.settings.motionCard));
   for (const id of ['#ha', '#ha2']) $(id).dataset.level = s.ha.level;
   $('#hatext').textContent = $('#ha2 span').textContent = s.ha.text;
   $('#demo').hidden = !s.demo;
@@ -288,7 +383,7 @@ $('#hcam').onchange = () => { items = []; $('#items').replaceChildren(); more();
 $('#older').onclick = more;
 $('#clip button').onclick = closeClip;
 $('#clip').onclick = (e) => { if (e.target.id === 'clip') closeClip(); };
-$('#sw-sharp').onclick = () => kamera.act('sharp', !S.settings.sharp);
+for (const k of ['cardSecs', 'motionSecs']) $('#' + k).onchange = async (e) => { const el = e.target; el.value = await kamera.act(k, el.value); };
 $('#sw-motion').onclick = () => kamera.act('motionCard', !S.settings.motionCard);
 
 $('#mute').onclick = () => kamera.act('silent', !S.silent);
@@ -299,6 +394,8 @@ $('#prev').onclick = () => step(-1); $('#next').onclick = () => step(1);
 $('#sw-silent').onclick = () => kamera.act('silent', !S.silent);
 $('#sw-share').onclick = () => kamera.act('hideShare', !S.settings.hideShare);
 $('#sw-auto').onclick = () => kamera.act('autostart', !S.settings.autostart);
+$('#sw-update').onclick = () => kamera.act('autoUpdate', !S.update.auto);
+$('#upgo').onclick = () => kamera.act('update');
 $('#test').onclick = () => kamera.act('testRing');
 $('#conn').onsubmit = async (e) => {
   e.preventDefault();
@@ -322,7 +419,7 @@ function back() {
   if (page !== 'grid') { show('grid'); render(S); } else if (sel >= 0) { const i = sel; select(-1); cams[i].el.focus({ preventScroll: true }); } else kamera.act('closeGrid');
 }
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { e.preventDefault(); return back(); }
+  if (e.key === 'Escape') { e.preventDefault(); return drag?.on ? dragEnd(false) : back(); }
   if (page !== 'grid' || !cams.length || e.target.closest?.('#top')) return;
   if (sel >= 0) {
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); step(1); }
@@ -334,12 +431,13 @@ addEventListener('keydown', (e) => {
   if (d === undefined) return;
   e.preventDefault();
   const on = cams.some((c) => c.el === document.activeElement);
+  if (e.shiftKey) { if (on && move(cams[focusI], focusI + d)) { glide(); saveOrder(); } return; }
   cams[on ? (focusI + d + cams.length * 2) % cams.length : 0].el.focus();
 });
 kamera.onState(render);
 kamera.onEvent((n, v) => {
   if (n === 'page') { if (v === 'grid' && page === 'grid' && sel >= 0) select(-1); show(v); render(S); }
   if (n === 'visible') { visible = v; run(); }
-  if (n === 'wake') { cams.forEach((c) => c.restart()); if (sel >= 0) big.restart(); }
+  if (n === 'wake') { cams.forEach((c) => c.restart()); }
 });
 kamera.state().then(render);

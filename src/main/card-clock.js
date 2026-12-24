@@ -5,15 +5,17 @@ const { EventEmitter } = require('events');
 class CardClock extends EventEmitter {
   constructor({ showMs = 120000, lookMs = 30000 } = {}) {
     super();
-    this.showMs = showMs; this.lookMs = Math.min(lookMs, showMs);
+    this.look0 = lookMs; this.setShow(showMs);
     this.open = false; this.hold = false; this.end = 0; this.total = showMs; this.timer = null;
   }
+  setShow(ms) { this.showMs = this.base = ms; this.lookMs = Math.min(this.look0, ms); }   // counts from the next ring on
   left() { return this.open && !this.hold ? Math.max(0, this.end - performance.now()) : null; }
   /** -> 'shown' | 'extended' */
   ring(ms = this.showMs) {
     const was = this.open;
     this.open = true;
     if (!was) this.hold = false;
+    this.base = ms;
     if (!this.hold) this.arm(ms);
     this.emit('change');
     return was ? 'extended' : 'shown';
@@ -32,7 +34,7 @@ class CardClock extends EventEmitter {
     if (!this.open || on === this.hold) return;
     this.hold = on;
     clearTimeout(this.timer);
-    if (!on) this.arm(this.showMs);
+    if (!on) this.arm(this.base);
     this.emit('change');
   }
   close(why = '') {

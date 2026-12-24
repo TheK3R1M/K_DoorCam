@@ -8,7 +8,10 @@ const domain = (id) => String(id).split('.')[0];
 const nameOf = (s) => (s.attributes && s.attributes.friendly_name) || s.entity_id;
 const byName = (a, b) => a.name.localeCompare(b.name);
 
-function catalog(states) {
+/** Home Assistant puts the device name in front ("Outer door Outer door"). An own name like "Outer door" says enough, "Lock" does not. */
+const shortName = (name, own) => (own && /\S\s+\S/.test(own) && DOOR.test(own) ? own : name);
+
+function catalog(states, own = new Map()) {
   const cameras = [], bells = [], doors = [];
   for (const s of states) {
     const d = domain(s.entity_id), a = s.attributes || {}, name = nameOf(s), text = s.entity_id + ' ' + name;
@@ -21,7 +24,7 @@ function catalog(states) {
       if (score || !['battery', 'connectivity', 'problem', 'update', 'running'].includes(a.device_class)) bells.push({ id: s.entity_id, name, score });
     }
     if (['lock', 'cover', 'switch', 'button', 'input_button', 'script'].includes(d) && !NOT_DOOR.test(s.entity_id)) {
-      doors.push({ id: s.entity_id, name, score: d === 'lock' ? 2 : DOOR.test(text) ? 1 : 0 });
+      doors.push({ id: s.entity_id, name: shortName(name, own.get(s.entity_id)), score: d === 'lock' ? 2 : DOOR.test(text) ? 1 : 0 });
     }
   }
   bells.sort((a, b) => b.score - a.score || byName(a, b)); doors.sort((a, b) => b.score - a.score || byName(a, b)); cameras.sort(byName);
@@ -57,4 +60,4 @@ function openCall(id) {
   return dom ? { type: 'call_service', domain: dom, service, target: { entity_id: id } } : null;
 }
 
-module.exports = { catalog, suggest, isRing, openCall };
+module.exports = { shortName, catalog, suggest, isRing, openCall };

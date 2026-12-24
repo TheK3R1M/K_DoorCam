@@ -141,6 +141,7 @@ class FakeHA {
     if (m.type === 'get_states') {
       return ws.json({ id: m.id, type: 'result', success: true, result: STATES().map((s) => (s.entity_id === ENTITY ? { ...s, state: this.state } : s)) });
     }
+    if (m.type === 'config/entity_registry/list_for_display') return ws.json({ id: m.id, type: 'result', success: true, result: { entity_categories: {}, entities: [{ ei: 'lock.front_door' }, { ei: 'switch.garden_gate', en: 'Garden gate' }] } });
     if (m.type === 'auth/sign_path') return ws.json({ id: m.id, type: 'result', success: true, result: { path: m.path + (m.path.includes('?') ? '&' : '?') + 'authSig=ok-' + (this.signs = (this.signs || 0) + 1) } });   // new every time, like the real one: a browser may show an old picture for an old address
     if (m.type === 'frigate/reviews/get') {                   // 40 recordings, one every 47 minutes, newest first
       const now = Math.floor(Date.now() / 1000), ids = Object.keys(CAMS), kinds = [['person'], ['car'], ['person', 'dog'], []];

@@ -59,3 +59,10 @@ test('codec names of Home Assistant are repaired, correct ones stay', () => {
   assert.equal(fix('CODECS="avc1.42e0a,mp4a.40.2"'), 'CODECS="avc1.42e00a,mp4a.40.2"');
   for (const s of ['CODECS="avc1.42e01e"', 'CODECS="avc1.640029,mp4a.40.2"', 'CODECS="hvc1.1.6.L153.B0"']) assert.equal(fix(s), s);
 });
+
+test('door names: a clear own name wins over device name + own name', () => {
+  const { shortName } = require('../src/main/catalog');
+  assert.equal(shortName('Gate box Side door', 'Side door'), 'Side door');
+  assert.equal(shortName('Front Door Lock', 'Lock'), 'Front Door Lock');
+  assert.equal(shortName('Garage', null), 'Garage');
+});

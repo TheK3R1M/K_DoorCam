@@ -3,8 +3,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULTS = { silent: false, corner: 'br', displayId: '', url: '', authEnc: '', autostart: false, bounds: null, hideShare: true, hd: true, sharp: true, motionCard: false,
-  home: null };                                               // home = { bell, cameras: [ids], cardCams: [ids], doors: [ids], streams: { id: name } }
+const DEFAULTS = { silent: false, corner: 'br', displayId: '', url: '', authEnc: '', autostart: false, bounds: null, hideShare: true, hd: true, motionCard: false, cardSecs: 120, motionSecs: 20, autoUpdate: true,
+  home: null };                                               // home = { bell, cameras: [ids], cardCams: [ids], doors: [ids], streams: { id: name }, noSharp: [ids], doorNames: { id: text } }
 const CORNERS = ['tl', 'tr', 'bl', 'br'];
 
 class Settings {

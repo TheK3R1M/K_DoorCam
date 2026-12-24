@@ -1,7 +1,7 @@
 {
   "name": "k-doorcam",
   "productName": "DoorCam",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "See who is at the door: Home Assistant doorbell pop-up and live cameras for Windows",
   "main": "src/main/main.js",
   "author": "TheK3R1M",
@@ -14,11 +14,12 @@
     "test": "node --test tests/unit.test.js && node tests/e2e.js",
     "dist": "electron-builder --win nsis --publish never"
   },
-  "dependencies": { "hls.js": "1.6.15" },
+  "dependencies": { "electron-updater": "6.8.3", "hls.js": "1.6.15" },
   "devDependencies": { "electron": "39.2.7", "electron-builder": "24.13.3", "ffmpeg-static": "^5.2.0" },
   "build": {
     "appId": "TheK3R1M.DoorCam",
-    "files": ["src/**/*", "!node_modules/**/*", "node_modules/hls.js/dist/hls.light.min.js", "node_modules/hls.js/LICENSE", "node_modules/hls.js/package.json", "LICENSE"],
+    "publish": { "provider": "github", "owner": "TheK3R1M", "repo": "K_DoorCam" },
+    "files": ["src/**/*", "!node_modules/hls.js/**/*", "node_modules/hls.js/dist/hls.light.min.js", "node_modules/hls.js/LICENSE", "node_modules/hls.js/package.json", "LICENSE"],
     "win": { "icon": "src/assets/icon.png", "target": "nsis" },
     "nsis": { "oneClick": true, "perMachine": false, "artifactName": "DoorCam-Setup-${version}.exe" },
     "directories": { "output": "dist" }

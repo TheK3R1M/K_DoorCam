@@ -7,7 +7,7 @@ const net = require('net');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const EXE = path.join(ROOT, 'node_modules', 'electron', 'dist', 'electron.exe');
+const EXE = path.join(ROOT, 'node_modules', 'electron', 'dist', 'electron.exe');   // or an installed copy: launch({ exe })
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function win(...args) {
@@ -28,14 +28,14 @@ async function until(what, f, ms = 8000, gap = 60) {
 }
 
 class App {
-  static async launch({ house, env = {}, args = ['--demo'], userData, signedIn = true } = {}) {
+  static async launch({ house, env = {}, exe, args = ['--demo'], userData, signedIn = true } = {}) {
     const a = new App();
     a.userData = userData || fs.mkdtempSync(path.join(os.tmpdir(), 'doorcam-test-'));
     const port = await freePort();
     const e = { ...process.env, DOORCAM_TEST: '1', DOORCAM_USERDATA: a.userData, DOORCAM_QUIET: process.argv.includes('--quiet') ? '1' : '', ...env };
     if (house) Object.assign(e, { DOORCAM_DEMO_HA: house.ha.url, DOORCAM_DEMO_TOKEN: signedIn ? house.token : '' });
     delete e.ELECTRON_RUN_AS_NODE; e.DOORCAM_LANG = e.DOORCAM_LANG || 'en';
-    a.p = spawn(EXE, [`--inspect=127.0.0.1:${port}`, ROOT, ...args], { env: e, stdio: ['ignore', 'pipe', 'pipe'] });
+    a.p = spawn(exe || EXE, [`--inspect=127.0.0.1:${port}`, ...(exe ? [] : [ROOT]), ...args], { env: e, stdio: ['ignore', 'pipe', 'pipe'] });
     a.pid = a.p.pid; a.out = '';
     a.p.stdout.on('data', (d) => { a.out += d; }); a.p.stderr.on('data', (d) => { a.out += d; });
     a.exited = new Promise((r) => a.p.on('exit', r));
@@ -62,6 +62,13 @@ class App {
     if (!p || !p.hit) throw new Error('cannot click: ' + sel + ' ' + JSON.stringify(p));
     for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) await this.k(`K.${which}().webContents.sendInputEvent({type:'${type}',x:${p.x},y:${p.y},button:'left',clickCount:1})`);
     await sleep(60);
+  }
+  async drag(which, from, to) {
+    const at = (s) => this.page(which, `(()=>{const r=document.querySelector(${JSON.stringify(s)}).getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`), a = await at(from), b = await at(to);
+    const send = (type, p) => this.k(`K.${which}().webContents.sendInputEvent({type:'${type}',x:${p.x},y:${p.y},button:'left',clickCount:1,modifiers:['leftButtonDown']})`);
+    await send('mouseMove', a); await send('mouseDown', a);
+    for (let i = 1; i <= 8; i++) { await send('mouseMove', { x: Math.round(a.x + (b.x - a.x) * i / 8), y: Math.round(a.y + (b.y - a.y) * i / 8) }); await sleep(20); }
+    await send('mouseUp', b); await sleep(300);
   }
   async key(which, code) { for (const type of ['keyDown', 'keyUp']) await this.k(`K.${which}().webContents.sendInputEvent({type:'${type}',keyCode:'${code}'})`); await sleep(60); }
   async shot(which, file) {

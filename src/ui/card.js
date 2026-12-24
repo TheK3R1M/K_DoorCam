@@ -1,6 +1,7 @@
 'use strict';
 const chime = new Audio('../assets/chime.wav');
 chime.preload = 'auto';
+window.KEEP_MS = 0;                                           // at the door an old picture would be wrong
 let S = null, cams = [], camKey = '', end = 0, wasOpen = false;
 
 function build(list) {
@@ -17,9 +18,9 @@ function build(list) {
 function render(s) {
   S = s;
   localize(s.lang);
-  window.SHARP = s.settings.sharp;
-  const list = s.card.cam ? s.cams.filter((c) => c.id === s.card.cam) : s.cams.filter((c) => c.card), key = JSON.stringify(list);
+  const list = s.card.cam ? s.cams.filter((c) => c.id === s.card.cam) : s.cams.filter((c) => c.card), key = list.map(connKey).join();
   if (key !== camKey) { camKey = key; build(list); if (s.card.open) for (const x of cams) x.start(s.base); }
+  cams.forEach((x, i) => x.adopt(list[i]));
   doorButtons($('#doors'), s.doors, s.ready);
   const c = s.card, el = $('#card');
   el.style.setProperty('--from', s.settings.corner[1] === 'l' ? '-24px' : '24px');

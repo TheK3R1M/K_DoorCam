@@ -10,6 +10,7 @@ const { CardClock } = require('./card-clock');
 const guard = require('./loopback-guard');
 const { login, cancelLogin, Session } = require('./auth');
 const { discover } = require('./discover');
+const { Updates } = require('./updates');
 const { catalog, suggest, isRing, openCall } = require('./catalog');
 const { pickLang, translate } = require('../strings');
 
@@ -32,7 +33,7 @@ app.setAppUserModelId(DEMO ? 'TheK3R1M.DoorCam.Demo' : 'TheK3R1M.DoorCam');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');   // the chime plays without a click
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion'); // a covered window keeps its picture moving
 
-let settings, conn = null, ha, clock, tray, cardWin, gridWin, house, quitting = false;
+let settings, updates, conn = null, ha, clock, tray, cardWin, gridWin, house, quitting = false;
 let demoConf = null, lang = 'en', cat = { cameras: [], bells: [], doors: [] }, busy = '', found = null;
 const t = (k, ...a) => translate(lang, k, ...a);
 const card = { kind: 'ring', ringAt: 0, count: 0, big: 0, large: false };
@@ -65,6 +66,9 @@ function connect(url, auth) {
 }
 function onReady() {                                          // connected: what does this home have?
   cat = catalog(ha.states.values());
+  ha.call({ type: 'config/entity_registry/list_for_display' }).then((r) => {   // only for shorter names; without it everything still works
+    cat = catalog(ha.states.values(), new Map(r.entities.map((e) => [e.ei, e.en]))); push();
+  }).catch(() => {});
   if (!settings.data.home) { settings.set({ home: { ...suggest(cat), streams: {} } }); if (gridWin && !gridWin.isDestroyed()) gridWin.webContents.send('event', 'page', 'settings'); }
   push();
 }
@@ -88,7 +92,7 @@ function camList() {
   const h = home();
   return h.cameras.map((id) => {
     const c = cat.cameras.find((x) => x.id === id) || { id, name: nameOf(id), frigate: null, stream: false };
-    return { ...c, src: (h.streams || {})[id] || '', hd: settings.data.hd, card: h.cardCams.includes(id) };
+    return { ...c, src: (h.streams || {})[id] || '', hd: settings.data.hd, card: h.cardCams.includes(id), sharp: !(h.noSharp || []).includes(id) };
   });
 }
 /** The chosen monitor; without a choice (or when it is unplugged) a side monitor, so a shared main screen stays clean. */
@@ -107,12 +111,13 @@ function displays() {
 function state() {
   const list = displays();
   return {
-    lang, demo: DEMO, ready: ha.status === 'ok', base: cat.cameras.length ? conn.base : '', cams: camList(), doors: home().doors.map((id) => ({ id, name: nameOf(id) })),
+    update: { ...updates.state, auto: settings.data.autoUpdate },
+    lang, demo: DEMO, ready: ha.status === 'ok', base: cat.cameras.length ? conn.base : '', cams: camList(), doors: home().doors.map((id) => ({ id, name: (cat.doors.find((x) => x.id === id) || { name: nameOf(id) }).name, label: (home().doorNames || {})[id] || '' })),
     ha: haStatus(), hint: hint(), silent: settings.data.silent, cat, home: home(), busy, found, moving,
     card: { ...card, open: clock.open, hold: clock.hold, left: clock.left(), total: clock.total },
     rings: rings.map((r) => ({ at: r.at, img: r.img, kind: r.kind })),
     settings: {
-      url: conn.base, signedIn: conn.ready, hd: settings.data.hd, sharp: settings.data.sharp, motionCard: settings.data.motionCard,
+      url: conn.base, signedIn: conn.ready, hd: settings.data.hd, motionCard: settings.data.motionCard, cardSecs: settings.data.cardSecs, motionSecs: settings.data.motionSecs,
       corner: settings.data.corner, displays: list, displayId: String(pickDisplay().id), displayGone: !!settings.data.displayId && !list.some((d) => d.id === settings.data.displayId),
       autostart: settings.data.autostart, hideShare: settings.data.hideShare,
     },
@@ -243,7 +248,7 @@ function movement(id, o, n) {
     seenAt[cam.id] = Date.now();
     clearTimeout(hideT);
     Object.assign(card, { kind: 'motion', cam: cam.id, ringAt: Date.now(), count: 1, big: 0, large: false });
-    clock.ring(20000); showCard(); push();
+    clock.ring(settings.data.motionSecs * 1000); showCard(); push();
   }
 }
 async function history(q) {                                   // newest first; `before` goes back in time
@@ -324,15 +329,19 @@ async function search() {
   push();
 }
 function saveHome(p) {
-  const h = { ...home() }, ids = (v, list, max) => [...new Set(v)].filter((x) => list.some((y) => y.id === x)).slice(0, max);
+  const h = { ...home() }, ids = (v, list, max, had = []) => [...new Set(v)].filter((x) => list.some((y) => y.id === x) || had.includes(x)).slice(0, max);
   if ('bell' in p) h.bell = cat.bells.some((x) => x.id === p.bell) ? p.bell : '';
-  if (p.cameras) h.cameras = ids(p.cameras, cat.cameras, 16);
+  if (p.cameras) h.cameras = ids(p.cameras, cat.cameras, 16, h.cameras);
   if (p.cardCams) h.cardCams = ids(p.cardCams, cat.cameras, 3);
   if (p.doors) h.doors = ids(p.doors, cat.doors, 4);
   if (p.stream) h.streams = { ...h.streams, [p.stream.id]: String(p.stream.name || '').trim().slice(0, 80) };
+  if (p.sharp) h.noSharp = [...(h.noSharp || []).filter((x) => x !== p.sharp.id), ...(p.sharp.on ? [] : [p.sharp.id])];
+  if (p.doorName) h.doorNames = { ...h.doorNames, [p.doorName.id]: String(p.doorName.text || '').trim().slice(0, 30) };
   h.cardCams = h.cardCams.filter((x) => h.cameras.includes(x));
   settings.set({ home: h }); push();
 }
+
+const secs = (key, v) => { const n = Math.round(Number(v)); if (n > 0) settings.set({ [key]: Math.min(3600, Math.max(5, n)) }); push(); return settings.data[key]; };
 
 const ACTIONS = {
   closeCard: () => clock.close('X'),
@@ -346,9 +355,12 @@ const ACTIONS = {
   display: (id) => { settings.set({ displayId: String(id || '') }); placeCard(); push(); },
   autostart: (on) => setAutostart(on),
   hideShare: (on) => { settings.set({ hideShare: !!on }); shield(cardWin); shield(gridWin); push(); },
-  history, sharp: (on) => { settings.set({ sharp: !!on }); push(); }, motionCard: (on) => { settings.set({ motionCard: !!on }); push(); },
+  cardSecs: (v) => { const n = secs('cardSecs', v); clock.setShow(n * 1000); return n; }, motionSecs: (v) => secs('motionSecs', v),
+  history, motionCard: (on) => { settings.set({ motionCard: !!on }); push(); },
   signIn, signOut, search, cancelLogin, sign, openDoor,
   home: (p) => saveHome(p || {}),
+  autoUpdate: (on) => { settings.set({ autoUpdate: !!on }); updates.setAuto(on); push(); },
+  update: () => ({ available: () => updates.download(), ready: () => updates.install() }[updates.state.status] || (() => updates.check()))(),
   hd: (on) => { settings.set({ hd: !!on }); push(); },
   hls: async (id) => (home().cameras.includes(id) ? (await ha.call({ type: 'camera/stream', entity_id: id })).url : ''),
   retryHa: () => ha.kick(),
@@ -365,6 +377,7 @@ function trayMenu() {
     { label: t('silent'), type: 'checkbox', checked: settings.data.silent, click: (i) => setSilent(i.checked) },
     { label: t('testRing'), click: () => ring('test') },
     { type: 'separator' },
+    ...(updates.state.status === 'ready' ? [{ label: t('installUpdate'), click: () => updates.install() }] : []),
     { label: t('settings'), click: () => openGrid('settings') },
     { label: t('quit'), click: () => app.quit() },
   ]);
@@ -372,7 +385,7 @@ function trayMenu() {
 function paintTray() {
   if (!tray) return;
   const s = haStatus(), icon = settings.data.silent ? 'tray-mute' : s.level === 'ok' ? 'tray' : 'tray-off';
-  const key = icon + s.text;
+  const key = icon + s.text + (updates.state.status === 'ready');
   if (key === trayKey) return;
   trayKey = key;
   tray.setImage(nativeImage.createFromPath(path.join(ASSETS, icon + '.png')));
@@ -408,12 +421,14 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => app.whenReady().then(() => settings && openGrid('keep')));
   app.on('window-all-closed', () => {});                      // the tray keeps the app alive
-  app.on('before-quit', () => { quitting = true; if (ha) ha.stop(); if (house && house.connected) house.send('quit'); });
+  app.on('before-quit', () => { quitting = true; if (updates) updates.stop(); if (ha) ha.stop(); if (house && house.connected) house.send('quit'); });
   app.whenReady().then(async () => {
     settings = new Settings(app.getPath('userData'), safeStorage);
     lang = pickLang(env.DOORCAM_LANG || app.getPreferredSystemLanguages()[0]);
+    updates = new Updates({ version: app.getVersion(), enabled: app.isPackaged && (!DEMO || (TEST && !!env.DOORCAM_UPDATE_URL)), auto: settings.data.autoUpdate, feed: TEST ? env.DOORCAM_UPDATE_URL : '', log });
+    updates.on('change', push);
     if (DEMO) demoConf = await startHouse();
-    clock = new CardClock({ showMs: (TEST && Number(env.DOORCAM_SHOW_MS)) || 120000, lookMs: (TEST && Number(env.DOORCAM_LOOK_MS)) || 30000 });
+    clock = new CardClock({ showMs: (TEST && Number(env.DOORCAM_SHOW_MS)) || settings.data.cardSecs * 1000, lookMs: (TEST && Number(env.DOORCAM_LOOK_MS)) || 30000 });
     ha = new HaClient({ getToken: () => conn.token(), ...(TEST ? { pingMs: 1500, pongMs: 1500, backoff: [0.5, 1, 2] } : {}) });
     // developers: DOORCAM_URL + DOORCAM_TOKEN connect without a sign-in; the demo connects to the fake home
     const dev = demoConf && demoConf.token ? { url: demoConf.ha, token: demoConf.token } : env.DOORCAM_TOKEN ? { url: cleanUrl(env.DOORCAM_URL), token: env.DOORCAM_TOKEN } : null;
@@ -443,7 +458,7 @@ else {
     powerMonitor.on('resume', wake); powerMonitor.on('unlock-screen', () => ha.status !== 'ok' && ha.kick());
     if (!HIDDEN) openGrid();
     if (TEST) {
-      global.__doorcam = { app, BrowserWindow, screen, desktopCapturer, pickDisplay, state, ring, openGrid, clock, ha, settings, stats, guard, ACTIONS, trayMenu, rings,
+      global.__doorcam = { app, BrowserWindow, screen, desktopCapturer, pickDisplay, state, ring, openGrid, clock, ha, settings, updates, stats, guard, ACTIONS, trayMenu, rings,
         home, conn: () => conn, cat: () => cat, cardBounds, card: () => cardWin, grid: () => gridWin };
     }
   });

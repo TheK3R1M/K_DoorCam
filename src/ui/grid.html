@@ -58,10 +58,17 @@
           <div id="map" role="radiogroup"></div>
           <p id="where"></p>
           <div class="row"><div><b data-t="hide"></b><small data-t="hideHint"></small></div><button class="sw" id="sw-share" role="switch" data-tl="hide"></button></div>
+          <div class="row"><div><b data-t="cardSecs"></b><small data-t="secsHint"></small></div><label class="secs"><input type="number" id="cardSecs" min="5" max="3600" step="5" data-tl="cardSecs"><span data-t="sec"></span></label></div>
           <div class="row"><div><b data-t="motionCard"></b><small data-t="motionCardHint"></small></div><button class="sw" id="sw-motion" role="switch" data-tl="motionCard"></button></div>
+          <div class="row"><div><b data-t="motionSecs"></b><small data-t="secsHint"></small></div><label class="secs"><input type="number" id="motionSecs" min="5" max="3600" step="5" data-tl="motionSecs"><span data-t="sec"></span></label></div>
           <div class="row"><div><b data-t="silent"></b><small data-t="silentHint"></small></div><button class="sw" id="sw-silent" role="switch" data-tl="silent"></button></div>
           <div class="row"><div><b data-t="autostart"></b><small data-t="autostartHint"></small></div><button class="sw" id="sw-auto" role="switch" data-tl="autostart"></button></div>
           <div class="row"><div><b data-t="test"></b><small data-t="testHint"></small></div><button class="btn" id="test" data-i="bell"><span data-t="testRing"></span></button></div>
+        </section>
+        <section class="box">
+          <h2 data-t="updates"></h2>
+          <div class="row"><div><b data-t="autoUpdate"></b><small data-t="autoUpdateHint"></small></div><button class="sw" id="sw-update" role="switch" data-tl="autoUpdate"></button></div>
+          <div class="row"><div><b id="ver"></b><small id="upstate" role="status"></small></div><button class="btn" id="upgo"></button></div>
         </section>
         </div>
         <section class="box" id="home">
@@ -72,7 +79,6 @@
             <p class="lab" data-t="camsLabel"></p><small class="sub" data-t="camsHint"></small>
             <div id="camlist"></div>
           <div class="row"><div><b data-t="hd"></b><small data-t="hdHint"></small></div><button class="sw" id="sw-hd" role="switch" data-tl="hd"></button></div>
-          <div class="row"><div><b data-t="sharp"></b><small data-t="sharpHint"></small></div><button class="sw" id="sw-sharp" role="switch" data-tl="sharp"></button></div>
             <p class="lab doorlab" data-t="doors"></p><small class="sub" data-t="doorsHint"></small>
             <div id="doorlist"></div>
             <select id="adddoor" data-tl="doors"></select>
